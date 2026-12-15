@@ -10,6 +10,30 @@
 	<title>Keivan Monfared - Notes</title>
 	<!-- Navigation loader script -->
 	<script type="text/javascript" src="js/nav-loader.js"></script>
+	<style>
+		.note-grid {
+			display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+			gap: 12px;
+		}
+		.note-card, .note-card:hover {
+			background: var(--bg-secondary); border: 1px solid var(--border-color);
+			border-radius: 10px; overflow: hidden; text-decoration: none;
+			display: flex; flex-direction: column;
+			transition: border-color 0.2s ease, transform 0.2s ease;
+		}
+		.note-card:hover { border-color: var(--border-accent); transform: translateY(-2px); }
+		.note-media { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; display: block; background: #0b0f18; }
+		[data-theme="light"] .note-media.invert { filter: invert(1); }
+		.note-body { padding: 9px 11px 11px; }
+		.note-title { font-size: 0.92rem; font-weight: 700; color: var(--text-primary); margin: 0 0 4px; line-height: 1.25; }
+		.note-desc { color: var(--text-muted); font-size: 0.79rem; line-height: 1.45; margin: 0; }
+		@media (max-width: 600px) {
+			.note-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+			.note-body { padding: 7px 8px 9px; }
+			.note-title { font-size: 0.85rem; }
+			.note-desc { font-size: 0.74rem; }
+		}
+	</style>
 </head>
 
 <body>
@@ -29,41 +53,10 @@
 				<p>A collection of notebooks, logs, and small apps. Each entry links to its own page.</p>
 			</section>
 
-			<!-- Notes list -->
-			<section class="content-card">
-				<div class="sponsor-grid">
-					<a class="sponsor-card" href="/notes/blog/">
-						<div class="sponsor-body"><h3>Blog</h3></div>
-					</a>
-					<a class="sponsor-card" href="/photoblog/">
-						<div class="sponsor-body"><h3>Photoblog</h3></div>
-					</a>
-					<a class="sponsor-card" href="/news_reader/">
-						<div class="sponsor-body"><h3>News Reader</h3></div>
-					</a>
-					<a class="sponsor-card" href="/notes/movies/">
-						<div class="sponsor-body"><h3>Movies</h3></div>
-					</a>
-					<a class="sponsor-card" href="/notes/books/">
-						<div class="sponsor-body"><h3>Books</h3></div>
-					</a>
-					<a class="sponsor-card" href="/notes/podcasts/">
-						<div class="sponsor-body"><h3>Podcasts</h3></div>
-					</a>
-					<a class="sponsor-card" href="/notes/people/">
-						<div class="sponsor-body"><h3>People</h3></div>
-					</a>
-					<a class="sponsor-card" href="/notes/places/">
-						<div class="sponsor-body"><h3>Places</h3></div>
-					</a>
-					<a class="sponsor-card" href="/notes/products/">
-						<div class="sponsor-body"><h3>Products</h3></div>
-					</a>
-					<a class="sponsor-card" href="/notes/shopping/">
-						<div class="sponsor-body"><h3>Shopping</h3></div>
-					</a>
-				</div>
-			</section>
+			<!-- One section per group. The cards come from the notes repo, so /notes/
+			     and this page are edited in one place:
+			     shared/notes-cards.json and live-sites-categories.yml there. -->
+			<div id="note-sections"></div>
 
 		</main>
 
@@ -71,6 +64,111 @@
 			<div id="footer-container"></div>
 		</footer>
 	</div>
+
+	<script>
+		(function () {
+			var NOTES = '/notes/';
+			// Sections in page order, each with a sub-menu link. Any other category
+			// in live-sites.json is added below them.
+			var MENU = [
+				{ id: 'notes', name: 'Notes' },
+				{ id: 'data-science', name: 'Data science' },
+				{ id: 'mobile-apps', name: 'Mobile apps' },
+				{ id: 'apps', name: 'Web apps and tools' },
+				{ id: 'freelance', name: 'Freelance' }
+			];
+			var container = document.getElementById('note-sections');
+			var grids = {};
+
+			// Paths in the data files are relative to /notes/.
+			function resolve(path) {
+				return /^(https?:)?\/\/|^\//.test(path) ? path : NOTES + path;
+			}
+
+			function addSection(name, id) {
+				var section = document.createElement('section');
+				section.className = 'content-card';
+				section.id = id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+				var heading = document.createElement('h2');
+				heading.textContent = name;
+				var grid = document.createElement('div');
+				grid.className = 'note-grid';
+				section.appendChild(heading);
+				section.appendChild(grid);
+				container.appendChild(section);
+				grids[name] = grid;
+				return grid;
+			}
+
+			function card(item) {
+				var a = document.createElement('a');
+				a.className = 'note-card';
+				a.href = resolve(item.url);
+				if (item.image) {
+					var img = document.createElement('img');
+					img.className = 'note-media' + (item.invert_in_light ? ' invert' : '');
+					img.src = resolve(item.image);
+					img.alt = '';
+					img.loading = 'lazy';
+					img.addEventListener('error', function () { img.remove(); });
+					a.appendChild(img);
+				}
+				var body = document.createElement('div');
+				body.className = 'note-body';
+				var title = document.createElement('h3');
+				title.className = 'note-title';
+				title.textContent = item.title;
+				body.appendChild(title);
+				if (item.description) {
+					var desc = document.createElement('p');
+					desc.className = 'note-desc';
+					desc.textContent = item.description;
+					body.appendChild(desc);
+				}
+				a.appendChild(body);
+				return a;
+			}
+
+			function load(file) {
+				return fetch(NOTES + 'shared/' + file, { cache: 'no-cache' }).then(function (r) {
+					if (!r.ok) throw new Error(r.status);
+					return r.json();
+				});
+			}
+
+			function fail(name) {
+				grids[name].innerHTML = '<p class="note-desc">Could not load this list. It is also on the <a href="' + NOTES + '">notes site</a>.</p>';
+			}
+
+			MENU.forEach(function (m) { addSection(m.name, m.id); });
+
+			// nav-loader.js highlights the link of the section in view.
+			window.addEventListener('navigationLoaded', function () {
+				document.getElementById('small_menu').innerHTML = MENU.map(function (m) {
+					return '<a href="#' + m.id + '">' + m.name.toLowerCase() + '</a>';
+				}).join('');
+			});
+
+			var cards = load('notes-cards.json').then(function (data) {
+				(data.cards || []).forEach(function (c) { grids.Notes.appendChild(card(c)); });
+			}).catch(function () { fail('Notes'); });
+
+			var sites = load('live-sites.json').then(function (data) {
+				(data.categories || []).forEach(function (cat) {
+					var grid = grids[cat.name] || addSection(cat.name);
+					(cat.sites || []).forEach(function (site) { grid.appendChild(card(site)); });
+				});
+			}).catch(function () { MENU.slice(1).forEach(function (m) { fail(m.name); }); });
+
+			// The cards arrive after the browser's own jump to #section, so jump again.
+			Promise.all([cards, sites]).then(function () {
+				// The menu highlight was worked out while the sections were still empty.
+				window.dispatchEvent(new Event('scroll'));
+				var target = document.getElementById(window.location.hash.slice(1));
+				if (target) target.scrollIntoView({ behavior: 'instant' });
+			});
+		})();
+	</script>
 
 	<button class="scroll-to-top" aria-label="Scroll to top"></button>
 	<script>

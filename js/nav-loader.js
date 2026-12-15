@@ -13,6 +13,11 @@
 		pathPrefix = '../';
 	}
 
+	// Pages served from the notes repo that use this site's navigation.
+	if (currentPath.indexOf('/notes/') === 0) {
+		pathPrefix = '/';
+	}
+
 	// ---- Shared preferences (dark/light theme + zoom level) via a cookie, so
 	// every page on the site opens with the same look the visitor last chose. ----
 	function setCookie(k, v) { try { document.cookie = k + '=' + encodeURIComponent(v) + ';path=/;max-age=31536000;samesite=lax'; } catch (e) {} }
@@ -230,6 +235,10 @@
 		// If no page specified (directory), assume index.html
 		if (currentPage === '' || currentPage === '/') {
 			currentPage = 'index.html';
+		}
+
+		if (currentPath.indexOf('/notes/') === 0) {
+			currentPage = 'notes.html';
 		}
 
 		// Check if we're in a blog post (in blog subdirectory but not blog.html)
